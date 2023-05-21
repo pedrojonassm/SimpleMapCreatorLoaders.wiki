@@ -73,7 +73,7 @@ Com o passo a passo em mente, vamos por a mão na massa. Para isso, vamos baixar
 
 # Mão na massa
 
-## Carregando itens do simplemapLoader
+## Carregando itens para o simplemapLoader
 
 ### Mundo
 Na pasta do projeto, dentro de `res/` existe uma pasta chamada mundos, vamos colocar o mundo exportado lá.
