@@ -91,25 +91,23 @@ Depois vou lá na classe `SalvarCarregar` e adicionar um aArquivoPersonagens ao 
 
 Dessa forma ficou assim:
 
+```java
+public static File aArquivoMundos, aArquivoPersonagens;
 
-	public static File aArquivoMundos, aArquivoPersonagens;
-
-	public SalvarCarregar() {
-		try {
-			aArquivoMundos = new File(URLDecoder.decode(getClass().getResource("/mundos").getFile(), "UTF-8"));
-			aArquivoPersonagens = new File(URLDecoder.decode(getClass().getResource("/personagens").getFile(), "UTF-8"));
-			if (aArquivoMundos.exists()) {
-				mundosDisponiveis = listFoldersInFolder(aArquivoMundos);
-
-			} else {
-				mundosDisponiveis = new ArrayList<>();
-			}
-
-		} catch (UnsupportedEncodingException e) {
-			e.printStackTrace();
+public SalvarCarregar() {
+	try {
+		aArquivoMundos = new File(URLDecoder.decode(getClass().getResource("/mundos").getFile(), "UTF-8"));
+		aArquivoPersonagens = new File(URLDecoder.decode(getClass().getResource("/personagens").getFile(), "UTF-8"));
+		if (aArquivoMundos.exists()) {
+			mundosDisponiveis = listFoldersInFolder(aArquivoMundos);
+		} else {
+			mundosDisponiveis = new ArrayList<>();
 		}
-
+	} catch (UnsupportedEncodingException e) {
+		e.printStackTrace();
 	}
+}
+```
 
 A  partir de agora temos acesso a pasta onde estão as imagens dos personagens, mas como vamos acessá-los? Para isso precisamos ir na classe `Entity`.
 
@@ -123,50 +121,52 @@ Bem, para ter uma imagem, precisamos de um lugar para salvá-la, então vamos ad
 `animationTime` e `maxAnimationTime`? Eles não são obrigatórios, mas fazemm a total diferença. O jogo roda a 60FPS definido lá na classe `SimpleMapLoader`, quando formos animar, não queremos que a animação pareça rápido demais, então colocamos esses dois para para que o sprite permaneça por mais de 1 tick.
 
 No construtor da classe vamos definir spriteADesenhar e animationTime iguais a 0 e maxAnimationTime = 5, e vamos lá na função tick() para realizar a animação do personagem. Colocarei no final da função, logo antes da chamada da colidindo_com_escada();
-
-	if (sprites != null)
-		if (++animationTime >= maxAnimationTime) {
-			if (++spriteADesenhar >= sprites.length)
-				spriteADesenhar = 0;
-			animationTime = 0;
-		}
+```java
+if (sprites != null)
+	if (++animationTime >= maxAnimationTime) {
+		if (++spriteADesenhar >= sprites.length)
+		spriteADesenhar = 0;
+		animationTime = 0;
+	}
+```
 
 Por fim, na função de renderização `public void render(Graphics prGraphics)` iremos fazer o sprite ser desenhado
-
-	public void render(Graphics prGraphics) {
-		Tile lTileAcima = World.pegar_chao(x, y, z + 1);
-		if (z == SimpleMapLoader.player.getZ()
-				&& (lTileAcima == null || lTileAcima.getZ() >= World.maxRenderingZ || !lTileAcima.tem_sprites())) {
-			if (sprites == null || spriteADesenhar >= sprites.length) {
-				prGraphics.setColor(Color.WHITE);
-				prGraphics.fillRect(x - Camera.x, y - Camera.y, SimpleMapLoader.TileSize, SimpleMapLoader.TileSize);
-			} else {
-				prGraphics.setColor(Color.WHITE);
-				if (forceRenderSize)
-					prGraphics.drawImage(sprites[spriteADesenhar], x - Camera.x, y - Camera.y, SimpleMapLoader.TileSize,
-							SimpleMapLoader.TileSize, null);
-				else
-					prGraphics.drawImage(sprites[spriteADesenhar], x - Camera.x, y - Camera.y, null);
-			}
-
+```java
+public void render(Graphics prGraphics) {
+	Tile lTileAcima = World.pegar_chao(x, y, z + 1);
+	if (z == SimpleMapLoader.player.getZ()
+			&& (lTileAcima == null || lTileAcima.getZ() >= World.maxRenderingZ || !lTileAcima.tem_sprites())) {
+		if (sprites == null || spriteADesenhar >= sprites.length) {
+			prGraphics.setColor(Color.WHITE);
+			prGraphics.fillRect(x - Camera.x, y - Camera.y, SimpleMapLoader.TileSize, SimpleMapLoader.TileSize);
+		} else {
+			prGraphics.setColor(Color.WHITE);
+			if (forceRenderSize)
+				prGraphics.drawImage(sprites[spriteADesenhar], x - Camera.x, y - Camera.y, SimpleMapLoader.TileSize,
+						SimpleMapLoader.TileSize, null);
+			else
+				prGraphics.drawImage(sprites[spriteADesenhar], x - Camera.x, y - Camera.y, null);
 		}
 	}
+}
+```
 
 Agora, se executarmos o jogo, continuaremos sendo um quadrado branco, isso porque não importamos os sprites para o player, para isso vamos ter que escolher  uma das imagens, eu escolhi essa para ser a do jogador, vamos adiciona-la dentro da pasta dos personagens e carregá-la lá na classe do Player:
 
 ![player](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/assets/44103255/6b201376-3298-4610-8d91-5cddb0a89425)
 
 No construtor do Player, vamos adicionar o seguinte:
-
-	if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
-		File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "player.png");
-		if (lImagem.exists()) {
-			Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Player");
-			sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
-		}
-		forceRenderSize = true;
-		minSpriteAnimation = maxSpriteAnimation = 1;
+```java
+if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
+	File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "player.png");
+	if (lImagem.exists()) {
+		Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Player");
+		sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
 	}
+	forceRenderSize = true;
+	minSpriteAnimation = maxSpriteAnimation = 1;
+}
+```
 
 `forceRenderSize = true` ? O tamanho de cada tile no chão desse mapa é de 64/64, os sprites que escolhi são de 32/36. Lá na função de render, verificamos se é para forcar a renderização, e se for, forçamos o tamanho para 64/64. É mais bonito visualmente.
 
@@ -178,37 +178,38 @@ E agora sim, quando iniciamos o jogo, não somos mais um quadrado branco... só 
 Lembra onde adicionamos o animationTime e o maxAnimationTime? Vamos adicionar agora `minSpriteAnimation` e `maxSpriteAnimation` e no construtor, instanciá-los com valores iguais a 0.
 
 Após isso, vamos mudar a função que utilizamos para mudar a animação e fazer ela verificar e receber os novos valores.
-
-	if (sprites != null)
-		if (++animationTime >= maxAnimationTime) {
-			if (spriteADesenhar < minSpriteAnimation || ++spriteADesenhar > maxSpriteAnimation)
-				spriteADesenhar = minSpriteAnimation;
-			animationTime = 0;
-	}
-
+```java
+if (sprites != null)
+	if (++animationTime >= maxAnimationTime) {
+		if (spriteADesenhar < minSpriteAnimation || ++spriteADesenhar > maxSpriteAnimation)
+			spriteADesenhar = minSpriteAnimation;
+		animationTime = 0;
+}
+```
 E vamos mexer numa função nova que, atualmente, está vazia, a função `changeAnimation()`
-
-	public void changeAnimation() {
-		if (vertical == 1) { // baixo
-			minSpriteAnimation = 6;
-			maxSpriteAnimation = 8;
-		} else if (vertical == -1) { // cima
-			minSpriteAnimation = 0;
-			maxSpriteAnimation = 2;
-		}
-		if (horizontal == 1) { // direita
-			minSpriteAnimation = 3;
-			maxSpriteAnimation = 5;
-		} else if (horizontal == -1) { // esquerda
-			minSpriteAnimation = 9;
-			maxSpriteAnimation = 11;
-		}
+```java
+public void changeAnimation() {
+	if (vertical == 1) { // baixo
+		minSpriteAnimation = 6;
+		maxSpriteAnimation = 8;
+	} else if (vertical == -1) { // cima
+		minSpriteAnimation = 0;
+		maxSpriteAnimation = 2;
 	}
-
+	if (horizontal == 1) { // direita
+		minSpriteAnimation = 3;
+		maxSpriteAnimation = 5;
+	} else if (horizontal == -1) { // esquerda
+		minSpriteAnimation = 9;
+		maxSpriteAnimation = 11;
+	}
+}
+```
 Por fim, vamos voltar para a função `tick()` e logo antes encerrar a movimentação, onde sqm_alvo = null, vamos  definir o min e o max como o mesmo valor, mas o sprite parado da direção dele... Acredito que olhando a imagem dê para entender, basicamente quando estivermos indo pra direita, queremos que a animação cicle entre os sprites 3 e 5 e quando parar, queremos que ela fixe no sprite 4, ou seja, `(minSpriteAnimation + maxSpriteAnimation)/2`.
 
 Entendeu agora porque minSpriteAnimation = maxSpriteAnimation = 1 ?
-
-	minSpriteAnimation = (minSpriteAnimation + maxSpriteAnimation)/2;
-	maxSpriteAnimation = minSpriteAnimation;
-
+```java
+minSpriteAnimation = (minSpriteAnimation + maxSpriteAnimation)/2;
+maxSpriteAnimation = minSpriteAnimation;
+```
+### Os NPC's
