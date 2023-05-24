@@ -212,4 +212,377 @@ Entendeu agora porque minSpriteAnimation = maxSpriteAnimation = 1 ?
 minSpriteAnimation = (minSpriteAnimation + maxSpriteAnimation)/2;
 maxSpriteAnimation = minSpriteAnimation;
 ```
+
 ### Os NPC's
+
+Como dito na criação de Mapa, vamos ter 2 NPC's nesse jogo, o Sebastião e a Monika e como eles vão ser praticamente iguais, vamos criar uma classe geral chamada NPC, filha de Entity, vou colocar a classe em entities.allies, junto do Player.
+
+Como criamos um Tile com a propriedade NPC onde ele será nascer e queremos que ele volte lá quando for dormir, devemos salvar o Tile no objeto. E queremos que o NPC ande aleatoriamente de vez em quando, então vamos fazer igual o animationTime, mas vamos chamar de `ticksDesdeUltimaMovimentacao`
+
+```java
+Tile aOrigem;
+
+protected boolean aSleep;
+
+int ticksDesdeUltimaMovimentacao;
+
+public NPC(Tile prTile) {
+	super(prTile.getX(), prTile.getY(), prTile.getZ());
+
+	aOrigem = prTile;
+	ticksDesdeUltimaMovimentacao = 0;
+	aSleep = false;
+}
+```
+
+já que estamos aqui, vamos criar a movimentação aleatória logo, utilizando o random estático dentro  da classe do SimpleMapLoader, deixarei aqui 2 métodos possívei, mas já avisso que utilizarei o segundo pois ele é mais igual nas direções, todas as direções tem uma chance igual de ocorrer, enquanto na primeira não.
+
+```java
+public void randomMoviment() {
+	right = SimpleMapLoader.random.nextBoolean();
+	if (!right)
+		left = SimpleMapLoader.random.nextBoolean();
+
+	up = SimpleMapLoader.random.nextBoolean();
+	if (!up)
+		down = SimpleMapLoader.random.nextBoolean();
+}
+
+protected void randomMoviment() {
+	switch (SimpleMapLoader.random.nextInt(8)) {
+	case 0:
+		up = true;
+		break;
+	case 1:
+		right = true;
+		up = true;
+		break;
+	case 2:
+		right = true;
+		break;
+	case 3:
+		right = true;
+		down = true;
+		break;
+	case 4:
+		down = true;
+		break;
+	case 5:
+		down = true;
+		left = true;
+		break;
+	case 6:
+		left = true;
+		break;
+	case 7:
+		left = true;
+		up = true;
+		break;
+
+	}
+}
+```
+
+Por fim, vamos reescrever as funções tick e render, de forma a considerar se o NPC está dormindo ou não antes de fazer a movimentação. Também adicionarei um get da posição do tile da origem, e um get/Set do aSleep.
+
+```java
+@Override
+public void tick() {
+	// Definiremos aSleep = true quando ele for dormir, mas ele tem que ir para a cama ainda 
+	if (!aSleep || Uteis.distancia(x, aOrigem.getX(), y, aOrigem.getY()) > 0) {
+		ticksDesdeUltimaMovimentacao++;
+		if (ticksDesdeUltimaMovimentacao > 180) {
+			ticksDesdeUltimaMovimentacao = 0;
+			if (SimpleMapLoader.podeNovaMovimentacao) {
+				randomMoviment();
+				changeAnimation();
+			}
+		}
+		super.tick();
+		if (sqm_alvo == null) {
+			// Caso não tenhha pra onde ir, caso contrário ele se moverá infinitamente
+			left = right = up = down = false;
+		}
+	}
+}
+
+@Override
+public void render(Graphics prGraphics) {
+	// Não queremos  que ele apareça quando estiver na cama (o proprio tile tem o sprite)
+	if (!aSleep || Uteis.distancia(x, aOrigem.getX(), y, aOrigem.getY()) > 0)
+		super.render(prGraphics);
+}
+
+public int obterPosOrigem() {
+	return aOrigem.getaPos();
+}
+
+public boolean isSleep() {
+	return aSleep;
+}
+
+public void setSleep(boolean prSleep) {
+	this.aSleep = prSleep;
+}
+```
+
+Com esse código feito, agora basta criar as classes dos NPC's especificos, para carregar os sprites e eles aparecerem no mundo.
+Obviamente a classe não terá apenas isso, futuramente iremos editar essas classes para as conversas que terão durante o jogo, mas vamos logo com isso, criar 2 classes ao lado de NPC e Player.
+
+```java
+public class Sebastiao extends NPC {
+
+	public Sebastiao(Tile prTile) {
+		super(prTile);
+		if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
+			File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "Sebastiao.png");
+			if (lImagem.exists()) {
+				Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Sebastiao");
+				sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
+			}
+			forceRenderSize = true;
+			spriteADesenhar = 1;
+		}
+	}
+}
+```
+
+Como podem ver, eu já escolhi e renomeei as imagens para o Sebastião e para a Monika, e sim era possível criar uma função em Entity para carregas os sprites, mas acredito que dessa forma será mais compreensível
+
+```java
+public class Monika extends NPC {
+	public Monika(Tile prTile) {
+		super(prTile);
+		if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
+			File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "monika.png");
+			if (lImagem.exists()) {
+				Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Monika");
+				sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
+			}
+			forceRenderSize = true;
+			spriteADesenhar = 1;
+		}
+	}
+}
+```
+
+Agora vamos fazer eles nascerem, como terá 1 de cada, será facilitado indo no `SimpleMapCreator` e criando lá mesmo igual ao player, caso tivesse mais de um de cada NPC, apenas adicionariamos na lista de entidades e verificariamos se ele já foi adicionado através da função obterPosOrigem().
+
+```java
+public static Sebastiao sebastiao;
+public static Monika monika;
+```
+
+E pra poder instanciar as entidades, vamos lá em `Tile` e mexer na função tick()
+
+```java
+@Override
+public void tick() {
+	if (aPropriedades != null && aPropriedades.containsKey("NPC")) {
+		boolean lSummon = true;
+		for (Entity iEntity : SimpleMapLoader.entities) {
+			if (iEntity instanceof NPC && ((NPC) iEntity).obterPosOrigem() == aPos) {
+				lSummon = false;
+				break;
+			}
+		}
+		if (lSummon) {
+			if ("Sebastiao".contentEquals(aPropriedades.get("NPC").toString())) {
+				SimpleMapLoader.sebastiao = new Sebastiao(this);
+				SimpleMapLoader.entities.add(SimpleMapLoader.sebastiao);
+				addPropriedade("contemEntidade", true);
+			} else if ("Monika".contentEquals(aPropriedades.get("NPC").toString())) {
+				SimpleMapLoader.monika = new Monika(this);
+				SimpleMapLoader.entities.add(SimpleMapLoader.monika);
+				addPropriedade("contemEntidade", true);
+			}
+		}
+
+	}
+}
+```
+
+E pronto, agora temos os Npc's andando tranquilamente
+
+Caso os personagens estejam "andando" infinitamente quando andam pra parede (meu caso), deve ser porque você esqueceu de definir o minspriteAnimation e o maxspriteAnimation quando `sqm_alvo = null`, que no caso são em 2 lugares, quando termina a movimentação, e quando detecta uma paredde.
+
+Outro detalhe, talvez voc6e note que os personagens as vezes entram no mesmo quadrado, é pra isso que adicionamos a propriedade `contemEntidade`, vamos na classe `Entity` e após finalizar a movimentação, antes de sqm_alvo = null, vamos adicionar a propriedade nele. e após definir o sqm_alvo, vamos pegar o tile que a entidade está em cima e remover essa propriedade
+
+```java
+@Override
+public void tick() {
+	if (sqm_alvo != null && sqm_alvo.getZ() == z
+			&& Uteis.distancia(sqm_alvo.getX(), x, sqm_alvo.getY(), y) <= Uteis.modulo(speed + tile_speed)) {
+		x = sqm_alvo.getX();
+		y = sqm_alvo.getY();
+		horizontal = vertical = 0;
+		tile_speed = sqm_alvo.ModificadorVelocidade();
+		if (tile_speed == speed)
+			tile_speed--;
+		if (aCaminho.size() > 0)
+			aCaminho.remove(0);
+
+		minSpriteAnimation = (minSpriteAnimation + maxSpriteAnimation) / 2;
+		maxSpriteAnimation = minSpriteAnimation;
+
+		sqm_alvo.addPropriedade("contemEntidade", true);
+
+		sqm_alvo = null;
+	} else if (sqm_alvo == null) {
+		if (aCaminho.size() > 0) {
+			sqm_alvo = aCaminho.get(0);
+			if (sqm_alvo.getX() > getX())
+				horizontal = 1;
+			else if (sqm_alvo.getX() < getX())
+				horizontal = -1;
+
+			if (sqm_alvo.getY() > getY())
+				vertical = 1;
+			else if (sqm_alvo.getY() < getY())
+				vertical = -1;
+
+		} else {
+			if (SimpleMapLoader.podeNovaMovimentacao) {
+				if (left) {
+					if (x - SimpleMapLoader.TileSize >= 0)
+						horizontal = -1;
+
+				} else if (right) {
+
+					if (x + SimpleMapLoader.TileSize < World.WIDTH * SimpleMapLoader.TileSize)
+						horizontal = 1;
+
+				} else {
+					horizontal = 0;
+				}
+				if (up) {
+
+					if (y - SimpleMapLoader.TileSize >= 0)
+						vertical = -1;
+
+				} else if (down) {
+
+					if (y + SimpleMapLoader.TileSize < World.HEIGHT * SimpleMapLoader.TileSize)
+						vertical = 1;
+
+				} else {
+					vertical = 0;
+				}
+			}
+		}
+		changeAnimation();
+		if ((horizontal != 0 || vertical != 0) && !aBloqueadoMovimentacao) {
+			boolean lInverteuVelocidade = false;
+			if (speed + tile_speed < 0) {
+				lInverteuVelocidade = true;
+				horizontal *= -1;
+				vertical *= -1;
+			}
+
+			sqm_alvo = World.pegar_chao(World.calcular_pos(x + SimpleMapLoader.TileSize * horizontal,
+					y + SimpleMapLoader.TileSize * vertical, z));
+
+			if (sqm_alvo != null) {
+				if ((this instanceof Player) ? sqm_alvo.playerSolid() : sqm_alvo.Solid()) {
+					if (aCaminho.size() > 0)
+						aCaminho.clear();
+					sqm_alvo = null;
+					minSpriteAnimation = (minSpriteAnimation + maxSpriteAnimation) / 2;
+					maxSpriteAnimation = minSpriteAnimation;
+				}
+
+				else if (Uteis.distancia(sqm_alvo.getX(), x, sqm_alvo.getY(), y) <= speed * 3
+						+ Uteis.modulo(tile_speed) * 2)
+					aBloqueadoMovimentacao = true;
+			}
+			if (lInverteuVelocidade) {
+				horizontal *= -1;
+				vertical *= -1;
+			}
+			if (sqm_alvo != null) {
+				Tile lTile = World.pegar_chao(x, y, z);
+				if (lTile != null)
+					lTile.removePropriedade("contemEntidade");
+			}
+		}
+	} else {
+		x += (speed + tile_speed) * horizontal;
+		y += (speed + tile_speed) * vertical;
+	}
+
+	if (sprites != null)
+		if (++animationTime >= maxAnimationTime) {
+			if (spriteADesenhar < minSpriteAnimation || ++spriteADesenhar > maxSpriteAnimation)
+				spriteADesenhar = minSpriteAnimation;
+			animationTime = 0;
+		}
+
+	colidindo_com_escada();
+}
+```
+
+Vamos ter que mudar levemente o algoritmo do `AStar`, no findPath, se não for o player, vamos remover essa propriedade antes de chamar o findPath e depois re-adicionar da mesma forma. Esse algoritmo é o que é utilizado quando clicamos para andar, que ele encontra o melhor caminho e vai para tal lugar.
+
+```java
+public static ArrayList<Tile> findPath(Tile start, Tile end, boolean isPlayer) {
+	if (((!isPlayer && end.Solid()) || (isPlayer && end.playerSolid())))
+		return new ArrayList<>();
+	if (!isPlayer)
+		end.removePropriedade("contemEntidade");
+	List<Node> lCoNodes = findPath(new Vector2i(start.getX(), start.getY(), start.getZ()),
+			new Vector2i(end.getX(), end.getY(), end.getZ()), isPlayer);
+	
+	if (!isPlayer)
+		end.addPropriedade("contemEntidade", true);
+	if (lCoNodes == null || lCoNodes.size() == 0)
+		return new ArrayList<>();
+	else {
+		ArrayList<Tile> lRetorno = new ArrayList<>();
+		Node lNode = lCoNodes.get(0);
+		Tile lTile = null;
+		while (lNode != null) {
+			lTile = World.pegar_chao(lNode.tile.x, lNode.tile.y, lNode.tile.z);
+			lRetorno.add(0, lTile);
+			lNode = lNode.parent;
+		}
+		return lRetorno;
+	}
+}
+```
+
+Por fim, vamos voltar para a classe `Tile` e modificar a função Solid, de forma a verificar também se além de Solid, contem uma entidade ali
+
+```java
+public boolean Solid() {
+	if (aPropriedades == null || (getPropriedade("Solid") == null && getPropriedade("contemEntidade") == null))
+		return false;
+	try {
+		if (getPropriedade("Solid") != null) {
+			if (getPropriedade("Solid").toString().startsWith("ConjuntoNot=")) {
+				if (getPosicao_Conjunto() != Integer.parseInt(getPropriedade("Solid").toString().split("=")[1]))
+					return true;
+			} else if (getPropriedade("Solid").toString().startsWith("Conjunto=")) {
+				if (getPosicao_Conjunto() == Integer.parseInt(getPropriedade("Solid").toString().split("=")[1]))
+					return true;
+			} else if (Boolean.valueOf(getPropriedade("Solid").toString())
+					|| Integer.parseInt(getPropriedade("Solid").toString()) == 1)
+				return true;
+		}
+		if (getPropriedade("contemEntidade") != null) {
+			if (Boolean.valueOf(getPropriedade("contemEntidade").toString()))
+				return true;
+		}
+
+	} catch (Exception e) {
+	}
+	return false;
+}
+
+public boolean playerSolid() {
+	if (aPropriedades == null || (getPropriedade("Solid") == null && getPropriedade("contemEntidade") == null))
+		return false;
+	if (Solid())
+		return true;
+	return false;
+}
+```
