@@ -69,7 +69,8 @@ Agora vamos seguir a ordem dos eventos, criando uma propriedade chamada `evento`
 
   a) O jogador irá falar alguma coisa quando passar por cima, algo como: "Devia ter ouvido a mãe e não ter entrado em lugares estranhos"
 
-Com o passo a passo em mente, vamos por a mão na massa. Para isso, vamos baixar o projeto base na branch main, com alguns recursos prontos e já podendo carregar o mapa.
+Com o passo a passo em mente, vamos por a mão na massa. Para isso, vamos baixar o projeto base na branch main, com alguns recursos prontos e já podendo carregar o mapa que chamei de [Castelo](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/files/11564755/Castelo.zip).
+
 
 # Mão na massa
 
