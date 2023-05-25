@@ -7,7 +7,7 @@ Vamos colocar 2 NPC's dentro da casa, onde eles vão dificultar nossa saída.
 
 A ideia não é matá-los, mas isso não está fora de cogitação, mas uma distração seria suficiente...
 
-Se quisser ter uma ideia total, veja o jogo [aqui](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/tree/demo1), nessa branch
+Se quiser ter uma ideia geraal, veja o jogo [aqui](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/tree/demo1), nessa branch
 
 Bem, vamos começar pelo mapa.
 
@@ -157,20 +157,37 @@ Agora, se executarmos o jogo, continuaremos sendo um quadrado branco, isso porqu
 
 No construtor do Player, vamos adicionar o seguinte:
 ```java
-if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
-	File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "player.png");
-	if (lImagem.exists()) {
-		Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Player");
-		sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
+boolean contemChave;
+
+public Player(int x, int y, int z) {
+	super(x, y, z);
+
+	if (SalvarCarregar.aArquivoPersonagens != null && SalvarCarregar.aArquivoPersonagens.exists()) {
+		File lImagem = new File(SalvarCarregar.aArquivoPersonagens, "player.png");
+		if (lImagem.exists()) {
+			Spritesheet lSpritesheet = new Spritesheet(lImagem, 12, 32, 36, "Player");
+			sprites = lSpritesheet.get_x_sprites(lSpritesheet.getTotalSprites());
+		}
+		forceRenderSize = true;
+		spriteADesenhar = 1;
+		contemChave = false;
 	}
-	forceRenderSize = true;
-	minSpriteAnimation = maxSpriteAnimation = 1;
+}
+
+public boolean isContemChave() {
+	return contemChave;
+}
+
+public void setContemChave(boolean contemChave) {
+	this.contemChave = contemChave;
 }
 ```
 
 `forceRenderSize = true` ? O tamanho de cada tile no chão desse mapa é de 64/64, os sprites que escolhi são de 32/36. Lá na função de render, verificamos se é para forcar a renderização, e se for, forçamos o tamanho para 64/64. É mais bonito visualmente.
 
-`minSpriteAnimation = maxSpriteAnimation = 1` ? Acredite em mim, ocê vai entender jajá
+`minSpriteAnimation = maxSpriteAnimation = 1` ? Acredite em mim, ocê vai entender jajá.
+
+`contemChave` ? Aqui foi adiantando já, lembra da chave que está no segundo andar, o player está ou não com ela?
 
 Nós passamos a quantidade de sprites existentes ao criar o SpriteSheet (no caso, são 12) então pegamos os sprites atravez da função `get_x_sprites()`.
 E agora sim, quando iniciamos o jogo, não somos mais um quadrado branco... só estamos girando sem parar. Isso é porque não definimos isso mesmo, mas pra isso vamos precisar melhorar mais coisas na Entity, então vamos lá.
@@ -525,14 +542,18 @@ Vamos ter que mudar levemente o algoritmo do `AStar`, no findPath, se não for o
 
 ```java
 public static ArrayList<Tile> findPath(Tile start, Tile end, boolean isPlayer) {
+	start.removePropriedade("contemEntidade");
+	boolean lContem = false;
+	if (!isPlayer && end.getaPropriedades() != null && end.getaPropriedades().containsKey("contemEntidade")) {
+		end.removePropriedade("contemEntidade");
+		lContem = true;
+	}
 	if (((!isPlayer && end.Solid()) || (isPlayer && end.playerSolid())))
 		return new ArrayList<>();
-	if (!isPlayer)
-		end.removePropriedade("contemEntidade");
 	List<Node> lCoNodes = findPath(new Vector2i(start.getX(), start.getY(), start.getZ()),
 			new Vector2i(end.getX(), end.getY(), end.getZ()), isPlayer);
-	
-	if (!isPlayer)
+
+	if (lContem)
 		end.addPropriedade("contemEntidade", true);
 	if (lCoNodes == null || lCoNodes.size() == 0)
 		return new ArrayList<>();
@@ -550,7 +571,7 @@ public static ArrayList<Tile> findPath(Tile start, Tile end, boolean isPlayer) {
 }
 ```
 
-Por fim, vamos voltar para a classe `Tile` e modificar a função Solid, de forma a verificar também se além de Solid, contem uma entidade ali
+Por fim, vamos voltar para a classe `Tile` e modificar a função Solid, de forma a verificar também se além de Solid, contem uma entidade ali, vamos aproveitar que estamos aqui e verificar se o Solid não é a escada, onde coloquei Solid = Monika
 
 ```java
 public boolean Solid() {
@@ -581,6 +602,8 @@ public boolean Solid() {
 public boolean playerSolid() {
 	if (aPropriedades == null || (getPropriedade("Solid") == null && getPropriedade("contemEntidade") == null))
 		return false;
+	if (getPropriedade("Solid") != null && "Monika".contentEquals(getPropriedade("Solid").toString()) && !SimpleMapLoader.monika.isSleep())
+		return true;
 	if (Solid())
 		return true;
 	return false;
@@ -588,3 +611,434 @@ public boolean playerSolid() {
 ```
 
 ### Eventos
+
+Vamos falar dos eventos. Lá no `Tile` existe uma função chamada `dispararEventos()`, lembra das propriedades que falamos que iríamos colocar no mapa? É aqui que vamos utilizar eles. Mas antes, vamos lá no SimpleMapload, onde chama a função e fazer uma verificação antes, verificando se o jogador está a 1 Tile de distância.
+
+```java
+Tile lTile = World.tiles[aPos];
+if (lTile != null) {
+	if (lTile.getaPropriedades() != null && Uteis.distancia(lTile.getX() + SimpleMapLoader.TileSize / 2,
+			SimpleMapLoader.player.getX() + SimpleMapLoader.TileSize / 2,
+			lTile.getY() + SimpleMapLoader.TileSize / 2,
+			SimpleMapLoader.player.getY() + SimpleMapLoader.TileSize / 2) <= SimpleMapLoader.TileSize
+					* 1.5) {
+		lTile.dispararEventos();
+	}
+}
+```
+
+Agora que garantimos que o jogador está perto o suficiente do Tile para interagir, podemos disparar os eventos, basicamente todos os eventos vão fazer os jogadores irem para perto do jogador e falar algo a ele, e enquanto tiverem andando e não terminarem de falar, nada mais poderá se mexer... Mas pera, está falando as falas, correto?
+
+Então antes, vamos criar uma nova classe chamada `Talks`, e jogar algumas falas nela, criarei ela dentro de graficos, pois pra mim faz sentido estar lá
+```java
+public class Talks {
+	public static final String sebastiao = "Sebastiao", monika = "Monika", player = "Player",
+			namePorcoQuebrou = "porcoQuebrou", nameMatouAnemona = "matouAnemona", nameMexeuAlavanca = "mexeuAlavanca",
+			nameMexeuAnemona = "mexeuAnemona", nameTentarSubirEscada = "tentarSubirEscada";
+	public static final String[] porcoQuebrou = { sebastiao, "Meu porquinho...", player, "Foi sem querer", monika,
+			"Tudo bem...", "Tenho certeza que ele nãoia durar muito mesmo", sebastiao, "...", "Vou dormir", player,
+			"..." };
+	public static final String[] matouAnemona = { player, "Ela é linda...", "Ela se move", "para...", "E volta", monika,
+			"Não...", "Ela não para", "Muito menos volta" };
+	public static final String[] mexeuAnemona = { player, "O que é isso?", "Parece uma anênoma...", "Mas fora do mar",
+			sebastiao, "Não...", "Não é uma planta viva", "...", "É complicado de explicar" };
+
+	public static final String[] mexeuAlavanca = { player, "O que isso faz?",
+			"Parece ser algum tipo de mecanismo antigo...", "bem antigo", monika, "Não mecha nisso...",
+			"Sob hipótise alguma", player, "...", "Ok!", "Perdão" };
+	public static final String[] FinishGame = { player, "É", "Devia ter ouvido a mamãe",
+			"E não ter entrado em lugares estranhos" };
+	public static final String[] tentarSubirEscada = { monika, "Sobe lá não", "Fica aqui com a gente", player, "...",
+			monika, "por favor?" };
+
+	public static HashMap<String, String[]> generate() {
+
+		HashMap<String, String[]> lHashmap = new HashMap<>();
+		lHashmap.put(namePorcoQuebrou, porcoQuebrou);
+		lHashmap.put(nameMatouAnemona, matouAnemona);
+		lHashmap.put(nameMexeuAlavanca, mexeuAlavanca);
+		lHashmap.put(nameMexeuAnemona, mexeuAnemona);
+		lHashmap.put(nameTentarSubirEscada, tentarSubirEscada);
+		return lHashmap;
+	}
+
+}
+```
+
+Essa classe é uma classe apenas para conter as falas, e funcionará da seguinte forma:
+
+1. Cada listade String é uma conversa, e deve começar pelo nome de quem deve falar, Monika, Player ou Sebastiao.
+2. Quando mudar quem fala, as letras devem mudar de cor, para sinalizar quem está falando (Monika = rosa, Sebastião = verde, Player = branco)
+3. Cada clique do mouse ou a cada x segundos a conversa irá fluir, indo de fala em fala, e quando finalizar algo irá acontecer
+4. Enquanto alguem estiver falando, nenhuma entidade conseguirá se mover
+
+Bom, para executar isso, nós precisaremos de outra classe, para isso vamos criar a `BallonTalk`, onde ela cuidará disso para nós
+
+```java
+public class BallonTalk implements tickRender {
+
+	Entity falando; // quem está falando
+	String[] falas; // Conversa
+	int fala; // falas[fala] = fala atual
+	public ArrayList<Runnable> executarAposFalar; // Recebe uma função como parâmetro
+	public static HashMap<String, String[]> allTalks;
+
+	int ticksPorximaFala;
+
+	public BallonTalk() {
+		allTalks = Talks.generate();
+
+		ticksPorximaFala = 0;
+		fala = -1; // -1 simboliza que n tem falas
+		executarAposFalar = new ArrayList<>();
+	}
+
+	@Override
+	public void tick() {
+		if (falas != null && falas.length > fala) {
+			if (++ticksPorximaFala > 300) { // 300/60 = 5 segundos
+				next();
+
+			}
+		}
+
+	}
+
+	@Override
+	public void render(Graphics prGraphics) {
+		if (falas != null && falas.length > 0) {
+			prGraphics.setFont(prGraphics.getFont().deriveFont(22f));
+			if (falando instanceof Monika)
+				prGraphics.setColor(Color.PINK);
+			if (falando instanceof Sebastiao)
+				prGraphics.setColor(Color.GREEN);
+			if (falando instanceof Player)
+				prGraphics.setColor(Color.WHITE);
+			int stringWidth = prGraphics.getFontMetrics().stringWidth(falas[fala]);
+			prGraphics.drawString(falas[fala],
+					falando.getX() + SimpleMapLoader.TileSize / 2 - Camera.x - stringWidth / 2,
+					falando.getY() - Camera.y);
+		}
+	}
+
+	public String[] getFalas() {
+		return falas;
+	}
+
+	public void setFalas(String[] falas) {
+		this.falas = falas;
+	}
+
+	public void adicionarAcaoAposFalar(Runnable prRunnable) {
+		executarAposFalar.add(prRunnable);
+	}
+
+	public void next() {
+		ticksPorximaFala = 0;
+		fala++;
+		if (fala >= falas.length) {
+			fala = -1;
+			ticksPorximaFala = 0;
+			falas = null;
+			while (executarAposFalar.size() > 0) {
+				executarAposFalar.get(0).run();
+				executarAposFalar.remove(0);
+			}
+		} else {
+			if (Talks.sebastiao.contentEquals(falas[fala])) {
+				falando = SimpleMapLoader.sebastiao;
+				next();
+			} else if (Talks.monika.contentEquals(falas[fala])) {
+				falando = SimpleMapLoader.monika;
+				next();
+			} else if (Talks.player.contentEquals(falas[fala])) {
+				falando = SimpleMapLoader.player;
+				next();
+			}
+		}
+
+	}
+
+	public boolean contemFalas() {
+		if (falas != null && fala < falas.length)
+			return true;
+
+		return false;
+	}
+
+}
+```
+
+E obviamente, vamos instanciar a nova classe dentro da Ui, de forma estática, chamar o tick e Render do BallonTalk dentro da propria Ui e, obviamente, quando clicar, se tiver falas, pular pra próxima fala.
+
+```java
+
+public static BallonTalk aBallonTalk;
+
+public Ui() {
+	cliqueUi = false;
+	mostrar = true;
+	renderizarDepois = new ArrayList<>();
+	aBallonTalk = new BallonTalk();
+}
+
+public void render(Graphics g) {
+	g.setColor(Color.white);
+
+	if (renderizarDepois.size() > 0) {
+
+		for (Runnable iRunnable : renderizarDepois) {
+			try {
+				iRunnable.run();
+			} catch (Exception e) {
+			}
+
+		}
+
+		renderizarDepois.clear();
+	}
+	
+	aBallonTalk.render(g);
+
+	g.setColor(Color.white);
+}
+
+public boolean clicou(int x, int y) {
+	if (aBallonTalk.contemFalas()) {
+		aBallonTalk.next();
+		return true;
+	}
+
+	if (!mostrar)
+		return false;
+
+	return false;
+}
+```
+
+Agora, precisamos voltar no `NPC` e adicionar uma variável para podermos salvar a fala que o NPC está falando e faremos o seguinte, se o NPC tem algo a falar, vamos ver se não tem ninguém se movendo (_o próprio NPC pode estar indo em direção ao jogador para falar algo, não queremos que ele fale de longe_). e o NPC poder falar, vamos mandar a fala pro BallonTalks e ele cuidará do resto, mas caso o NPC tenha algo a fazer depois de falar, vamos precisar de uma função nova. vamos modificar isso no NPC e adicionar a nova função `finishTalk()` vazia
+
+```java
+protected String aFala;
+
+***
+
+@Override
+public void tick() {
+	if (aFala != null && !aSleep && Uteis.distancia(x, aOrigem.getX(), y, aOrigem.getY()) > 0) {
+		// Não está dormindo e deseja falar algo
+		boolean canTalk = true;
+		for (Entity iEntity : SimpleMapLoader.entities) {
+			if (iEntity.isMoving()) {
+				canTalk = false;
+				break;
+			}
+		}
+		if (canTalk) {
+			// só vai falar quando terminar de andar
+			String lFala = aFala;
+			Ui.aBallonTalk.setFalas(BallonTalk.allTalks.get(aFala));
+			Ui.aBallonTalk.next();
+			Ui.aBallonTalk.adicionarAcaoAposFalar(() -> finishTalk(lFala));
+			aFala = null;
+		}
+
+	} else if (aSleep && x == aOrigem.getX() && y == aOrigem.getY() && aOrigem.getPosicao_Conjunto() == 0) {
+		aOrigem.setPosicao_Conjunto(1);
+	}
+	// Definiremos aSleep = true quando ele for dormir, mas ele tem que ir para a
+	// cama ainda
+	if (!aSleep || Uteis.distancia(x, aOrigem.getX(), y, aOrigem.getY()) > 0) {
+		ticksDesdeUltimaMovimentacao++;
+		if (ticksDesdeUltimaMovimentacao > 180) {
+			ticksDesdeUltimaMovimentacao = 0;
+			if (SimpleMapLoader.podeNovaMovimentacao) {
+				randomMoviment();
+				changeAnimation();
+			}
+		}
+		super.tick();
+		if (sqm_alvo == null) {
+			// Caso não tenhha pra onde ir, caso contrário ele se moverá infinitamente
+			left = right = up = down = false;
+		}
+	}
+}
+
+protected void finishTalk(String prTalk) {
+}
+
+public void setaFala(String aFala) {
+	this.aFala = aFala;
+}
+```
+
+Agora precisamos criar as funções de ao terminar a conversa dentro de Sebastião e da Monika
+
+```java
+// Sebastião
+@Override
+protected void finishTalk(String prTalk) {
+	if (Talks.namePorcoQuebrou.contentEquals(prTalk)) {
+		// aqui ele vai dormir
+		aSleep = true;
+		aCaminho = Astar.findPath(World.pegar_chao(x, y, z), aOrigem);
+	} else if (Talks.nameMexeuAnemona.contentEquals(prTalk)) {
+		// só voltar a podder se mexer mesmo
+	}
+	SimpleMapLoader.podeNovaMovimentacao = true;
+}
+
+***
+// Monika
+
+public void finishTalk(String prTalk) {
+	if (Talks.nameMatouAnemona.contentEquals(prTalk)) {
+		aCaminho = PathFinder.point(World.pegar_chao(x, y, z), aOrigem);
+		
+		aSleep = true;
+	} else if (Talks.nameTentarSubirEscada.contentEquals(prTalk)) {
+		// só voltar a poder se mexer mesmo
+	} else if (Talks.nameMexeuAlavanca.contentEquals(prTalk)) {
+		// só voltar a poder se mexer mesmo
+	}
+	SimpleMapLoader.podeNovaMovimentacao = true;
+}
+```
+
+Por fim, com tudo isso feito, podemos enfim adicionas os eventos no Tile, relembrando, os NPC's vão mover do local em que estão até o jogador, logo temos que retirar a última posição para que eles não fiquem no mesmo chão, mas como o próprio código detecta e impede que isso aconteça, podemos ignorar isso, então nós temos o seguinte no `Tile`
+
+```java
+public void dispararEventos() {
+	if (aPropriedades != null) {
+		if (aPropriedades.containsKey("evento")) {
+			if ("CallMonika".contentEquals(aPropriedades.get("evento").toString())) {
+				// Colocada na Alavanca
+				if (!SimpleMapLoader.monika.isSleep()) {
+					ArrayList<Tile> lCoTile = Astar.findPath(
+							World.pegar_chao(SimpleMapLoader.monika.getX(), SimpleMapLoader.monika.getY(),
+									SimpleMapLoader.monika.getZ()),
+							World.pegar_chao(SimpleMapLoader.player.getX(), SimpleMapLoader.player.getY(),
+									SimpleMapLoader.player.getZ()));
+					SimpleMapLoader.monika.setaCaminho(lCoTile);
+					SimpleMapLoader.monika.setaFala(Talks.nameMexeuAlavanca);
+					SimpleMapLoader.podeNovaMovimentacao = false;
+				} else {
+					posicao_Conjunto = 1;
+					if (posicao_Conjunto >= CoConjuntoSprites.size())
+						posicao_Conjunto = 0;
+				}
+			} else if ("CallSebastiao".contentEquals(aPropriedades.get("evento").toString())) {
+				// Colocado na anemona
+				if (!SimpleMapLoader.sebastiao.isSleep()) {
+
+					ArrayList<Tile> lCoTile = Astar.findPath(
+							World.pegar_chao(SimpleMapLoader.sebastiao.getX(), SimpleMapLoader.sebastiao.getY(),
+									SimpleMapLoader.sebastiao.getZ()),
+							World.pegar_chao(SimpleMapLoader.player.getX(), SimpleMapLoader.player.getY(),
+									SimpleMapLoader.player.getZ()));
+					SimpleMapLoader.sebastiao.setaCaminho(lCoTile);
+
+					SimpleMapLoader.sebastiao.setaFala(Talks.nameMexeuAnemona);
+					SimpleMapLoader.podeNovaMovimentacao = false;
+				} else {
+					posicao_Conjunto = 1;
+					if (posicao_Conjunto >= CoConjuntoSprites.size())
+						posicao_Conjunto = 0;
+					if (!SimpleMapLoader.monika.isSleep()) {
+						ArrayList<Tile> lCoTile = Astar.findPath(World.pegar_chao(SimpleMapLoader.monika.getX(),
+								SimpleMapLoader.monika.getY(), SimpleMapLoader.monika.getZ()), this);
+						SimpleMapLoader.monika.setaCaminho(lCoTile);
+						SimpleMapLoader.monika.setaFala(Talks.nameMatouAnemona);
+						SimpleMapLoader.podeNovaMovimentacao = false;
+					}
+				}
+			} else if ("QuebrarPorco".contentEquals(aPropriedades.get("evento").toString())) {
+				// Colocado no porquinho
+				posicao_Conjunto = 1;
+				if (posicao_Conjunto >= CoConjuntoSprites.size())
+					posicao_Conjunto = 0;
+				if (!SimpleMapLoader.sebastiao.isSleep()) {
+					ArrayList<Tile> lCoTile = Astar.findPath(
+							World.pegar_chao(SimpleMapLoader.sebastiao.getX(), SimpleMapLoader.sebastiao.getY(),
+									SimpleMapLoader.sebastiao.getZ()),
+							World.pegar_chao(SimpleMapLoader.player.getX(), SimpleMapLoader.player.getY(),
+									SimpleMapLoader.player.getZ()));
+					SimpleMapLoader.sebastiao.setaCaminho(lCoTile);
+
+					SimpleMapLoader.sebastiao.setaFala(Talks.namePorcoQuebrou);
+
+					lCoTile = Astar.findPath(
+							World.pegar_chao(SimpleMapLoader.monika.getX(), SimpleMapLoader.monika.getY(),
+									SimpleMapLoader.monika.getZ()),
+							World.pegar_chao(SimpleMapLoader.player.getX(), SimpleMapLoader.player.getY(),
+									SimpleMapLoader.player.getZ()));
+					SimpleMapLoader.monika.setaCaminho(lCoTile);
+
+					SimpleMapLoader.podeNovaMovimentacao = false;
+				}
+			} else if ("DestrancarPorta".contentEquals(aPropriedades.get("evento").toString())) {
+				// Colocado na chave no segundo andar
+				posicao_Conjunto = 1;
+				if (posicao_Conjunto >= CoConjuntoSprites.size())
+					posicao_Conjunto = 0;
+				SimpleMapLoader.player.setContemChave(true);
+
+			} else if ("Porta".contentEquals(aPropriedades.get("evento").toString())) {
+				// Colocado na porta, para interagir com ela
+				if (SimpleMapLoader.player.isContemChave()) {
+					posicao_Conjunto++;
+					if (posicao_Conjunto >= CoConjuntoSprites.size())
+						posicao_Conjunto = 0;
+				}
+			}
+		}
+	}
+}
+```
+
+Então é isso, temos apenas mais um  detalhe pra finalizar, que é no player, caso ele esteja indo para a escada ou andar por cima da chave, queremos que ele dispare o evento, então vamos fazer isso aqui adicionado o código logo no início do `tick` do `Player`
+```java
+if (sqm_alvo != null && sqm_alvo.getaPropriedades() != null) {
+	if (sqm_alvo.getaPropriedades().containsKey("Solid")) {
+		if ("Monika".contentEquals(sqm_alvo.getPropriedade("Solid").toString())
+				&& !SimpleMapLoader.monika.isSleep()) {
+			// Monika não deixa subir a escada
+			aCaminho.clear();
+			sqm_alvo = World.pegar_chao(x, y, z);
+			horizontal = vertical = 0;
+			ArrayList<Tile> lCoTile = Astar.findPath(
+					World.pegar_chao(SimpleMapLoader.monika.getX(), SimpleMapLoader.monika.getY(),
+							SimpleMapLoader.monika.getZ()),
+					World.pegar_chao(SimpleMapLoader.player.getX(), SimpleMapLoader.player.getY(),
+							SimpleMapLoader.player.getZ()));
+			SimpleMapLoader.monika.setaCaminho(lCoTile);
+			SimpleMapLoader.monika.setaFala(Talks.nameTentarSubirEscada);
+			SimpleMapLoader.podeNovaMovimentacao = false;
+		}
+	} else if (sqm_alvo.getaPropriedades().containsKey("evento")) {
+		if ("TrancarPorta".contentEquals(sqm_alvo.getPropriedade("evento").toString())) {
+			if (!contemChave) {
+				Tile lTile = World.pegar_chao(2023);
+				lTile.setPosicao_Conjunto(1);
+			}
+		} else if ("DestrancarPorta".contentEquals(sqm_alvo.getPropriedade("evento").toString())) {
+			sqm_alvo.setPosicao_Conjunto(1);
+			if (sqm_alvo.getPosicao_Conjunto() >= sqm_alvo.getCoConjuntoSprites().size())
+				sqm_alvo.setPosicao_Conjunto(0);
+			contemChave = true;
+		} else if ("Fujir".contentEquals(sqm_alvo.getPropriedade("evento").toString())) {
+			if (SimpleMapLoader.player.isContemChave()) {
+				sqm_alvo.getaPropriedades().remove("evento", "Fujir");
+				SimpleMapLoader.podeNovaMovimentacao = false;
+				Ui.aBallonTalk.setFalas(Talks.FinishGame);
+				Ui.aBallonTalk.next();
+				Ui.aBallonTalk.adicionarAcaoAposFalar(() -> SimpleMapLoader.podeNovaMovimentacao = true);
+			}
+		}
+	}
+}
+```
+
+E com isso finalizamos o joginho simples que tinhamos em mente, completando todos os passos, aqui está o código feito a depois desse tutorial:
+[Exemplo 1](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/tree/exemplo1)
