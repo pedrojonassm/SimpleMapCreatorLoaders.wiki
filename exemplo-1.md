@@ -452,12 +452,14 @@ public void tick() {
 				horizontal = 1;
 			else if (sqm_alvo.getX() < getX())
 				horizontal = -1;
-
+			else
+				horizontal = 0;
 			if (sqm_alvo.getY() > getY())
 				vertical = 1;
 			else if (sqm_alvo.getY() < getY())
 				vertical = -1;
-
+			else
+				vertical = 0;
 		} else {
 			if (SimpleMapLoader.podeNovaMovimentacao) {
 				if (left) {
@@ -895,7 +897,6 @@ protected void finishTalk(String prTalk) {
 public void finishTalk(String prTalk) {
 	if (Talks.nameMatouAnemona.contentEquals(prTalk)) {
 		aCaminho = PathFinder.point(World.pegar_chao(x, y, z), aOrigem);
-		
 		aSleep = true;
 	} else if (Talks.nameTentarSubirEscada.contentEquals(prTalk)) {
 		// só voltar a poder se mexer mesmo
