@@ -4,4 +4,4 @@ Neste projeto, temos a brach principal com projetos capazes de carregar os mapas
 
 Outras branchs são exemplos feitos e testados, logo abaixo temos a explicação de como foi feito cada um dos jogos
 
-### [demo1](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/wiki/exemplo-1)
+### [exemplo 1](https://github.com/pedrojonassm/SimpleMapCreatorLoaders/wiki/exemplo-1)
